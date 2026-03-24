@@ -1,0 +1,69 @@
+#!/bin/bash
+
+# Web Browser Launcher Script
+
+# Directories
+SRC_DIR="src"
+OUT_DIR="out"
+
+# Create output directory if it doesn't exist
+mkdir -p "$OUT_DIR"
+
+# Detect JavaFX path
+JAVAFX_PATH=""
+
+# Common JavaFX locations on macOS
+JAVAFX_LOCATIONS=(
+    "/usr/local/opt/openjfx/lib"
+    "/opt/homebrew/opt/openjfx/lib"
+    "$HOME/javafx-sdk/lib"
+    "/Library/Java/JavaVirtualMachines/javafx-sdk/lib"
+)
+
+for location in "${JAVAFX_LOCATIONS[@]}"; do
+    if [ -d "$location" ]; then
+        JAVAFX_PATH="$location"
+        break
+    fi
+done
+
+# If JavaFX not found, try to use system Java (for older JDKs with JavaFX bundled)
+if [ -z "$JAVAFX_PATH" ]; then
+    echo "Attempting to compile and run without explicit JavaFX path..."
+    echo "If this fails, please install JavaFX:"
+    echo "  brew install openjfx"
+    echo ""
+
+    # Try compiling without JavaFX modules
+    javac -d "$OUT_DIR" "$SRC_DIR/Browser.java" 2>/dev/null
+
+    if [ $? -eq 0 ]; then
+        java -cp "$OUT_DIR" Browser
+    else
+        echo "Compilation failed. Installing JavaFX..."
+        echo "Please run: brew install openjfx"
+        exit 1
+    fi
+else
+    echo "Found JavaFX at: $JAVAFX_PATH"
+    echo "Compiling..."
+
+    # Compile with JavaFX
+    javac --module-path "$JAVAFX_PATH" \
+          --add-modules javafx.controls,javafx.web \
+          -d "$OUT_DIR" \
+          "$SRC_DIR/Browser.java"
+
+    if [ $? -ne 0 ]; then
+        echo "Compilation failed!"
+        exit 1
+    fi
+
+    echo "Starting browser..."
+
+    # Run with JavaFX
+    java --module-path "$JAVAFX_PATH" \
+         --add-modules javafx.controls,javafx.web \
+         -cp "$OUT_DIR" \
+         Browser
+fi
